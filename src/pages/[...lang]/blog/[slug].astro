@@ -1,0 +1,120 @@
+---
+import { render } from 'astro:content';
+import { Image } from 'astro:assets';
+import me from '../../../assets/me.jpg';
+import Base from '../../../layouts/Base.astro';
+import Subscribe from '../../../components/Subscribe.astro';
+import { postPath, postPaths, readingTime, tagPath, translationOf, type Post } from '../../../lib/blog';
+import { fmtDate, t, localePath, otherLang, type Lang } from '../../../i18n';
+
+export const getStaticPaths = () => postPaths();
+
+const { lang, post, newer, older } = Astro.props as { lang: Lang; post: Post; newer: Post | null; older: Post | null };
+const d = t(lang);
+const { Content, headings } = await render(post);
+const toc = headings.filter((h) => h.depth === 2);
+const other = otherLang(lang);
+const translation = await translationOf(post, other);
+const altPath = translation ? postPath(translation) : localePath(other, '/blog/');
+---
+
+<Base
+  lang={lang}
+  title={`${post.data.title} — ${d.site.name}`}
+  description={post.data.description}
+  active="blog"
+  altPath={altPath}
+>
+  <article class="post">
+    <header>
+      <div class="post__meta reveal" style="--d:0s">
+        <span class="post__date">{fmtDate(post.data.date, lang)}</span>
+        <span class="mono">
+          {readingTime(post.body)} {d.blog.minRead}
+        </span>
+        {post.data.tags.length > 0 && <span class="mono">·</span>}
+        {post.data.tags.map((tag) => (
+          <a class="chip" href={tagPath(lang, tag)}>
+            {tag}
+          </a>
+        ))}
+        {post.data.draft && <span class="new">{d.blog.draft}</span>}
+      </div>
+      <h1 class="post__title y2kfont reveal" style="--d:.1s">
+        {post.data.title}
+      </h1>
+      <p class="post__lead reveal" style="--d:.2s">
+        {post.data.description}
+      </p>
+      {post.data.cover && (
+        <figure class="post__cover reveal" style="--d:.3s">
+          <img src={post.data.cover} alt="" />
+          {post.data.coverCaption && <figcaption>{post.data.coverCaption}</figcaption>}
+        </figure>
+      )}
+    </header>
+
+    <div class="post__grid">
+      <div class="prose" data-r>
+        <Content />
+      </div>
+      <aside class="post__side" data-rs>
+        {toc.length > 0 && (
+          <div class="tv tv--ice">
+            <span class="tv__head">{d.blog.toc}</span>
+            <ol class="toc">
+              {toc.map((h) => (
+                <li>
+                  <a href={`#${h.slug}`}>{h.text}</a>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+        <div class="tv tv--ice">
+          <span class="tv__head">{d.blog.author}</span>
+          <div class="author">
+            <Image src={me} alt="" width={112} height={112} />
+            <div>
+              <b>{d.site.author}</b>
+              <span>{d.site.authorBio}</span>
+            </div>
+          </div>
+        </div>
+        <Subscribe lang={lang} />
+      </aside>
+    </div>
+
+    <footer class="post__foot" data-r>
+      <div class="tags">
+        <span class="mono mr-1.5">{d.blog.tagsLabel}</span>
+        {post.data.tags.map((tag) => (
+          <a class="chip" href={tagPath(lang, tag)}>
+            {tag}
+          </a>
+        ))}
+      </div>
+      <a class="tv__all" href={localePath(lang, '/blog/')}>
+        {d.blog.back}
+      </a>
+    </footer>
+    <nav class="post__nav" data-rs aria-label={d.blog.neighbors}>
+      {older ? (
+        <a href={postPath(older)}>
+          <span class="mono">{d.blog.prev}</span>
+          <b>{older.data.title}</b>
+        </a>
+      ) : (
+        <span />
+      )}
+      {newer ? (
+        <a href={postPath(newer)}>
+          <span class="mono">{d.blog.next}</span>
+          <b>{newer.data.title}</b>
+        </a>
+      ) : (
+        <span />
+      )}
+    </nav>
+  </article>
+</Base>

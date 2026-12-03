@@ -1,0 +1,28 @@
+---
+import { fmtDate, t, type Lang } from '../i18n';
+import { isNew, postPath, readingTime, type Post } from '../lib/blog';
+
+interface Props {
+  posts: Post[];
+  lang: Lang;
+  showNew?: boolean;
+}
+const { posts, lang, showNew = true } = Astro.props;
+const d = t(lang).blog;
+---
+
+{posts.map((p) => (
+  <a class="tv__item" href={postPath(p)}>
+    <span class="tv__date">{fmtDate(p.data.date, lang)}</span>
+    <span>
+      <span class="tv__title">
+        {p.data.title}
+        {showNew && isNew(p.data.date) && <span class="new">{d.new}</span>}
+      </span>
+      <p class="tv__text">{p.data.description}</p>
+      <div class="tv__meta">
+        {readingTime(p.body)} {d.min} · {p.data.tags.join(' · ')}
+      </div>
+    </span>
+  </a>
+))}

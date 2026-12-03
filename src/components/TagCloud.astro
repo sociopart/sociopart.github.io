@@ -1,0 +1,22 @@
+---
+import { t, type Lang } from '../i18n';
+import { tagPath } from '../lib/blog';
+
+interface Props {
+  tags: [string, number][];
+  lang: Lang;
+  current?: string;
+}
+const { tags, lang, current } = Astro.props;
+---
+
+<div class="tv tv--ice">
+  <span class="tv__head">{t(lang).blog.tags}</span>
+  <div class="tags">
+    {tags.map(([tag, n]) => (
+      <a class:list={['chip', { on: tag === current }]} href={tagPath(lang, tag)}>
+        {tag} · {n}
+      </a>
+    ))}
+  </div>
+</div>

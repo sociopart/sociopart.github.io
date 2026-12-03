@@ -1,0 +1,51 @@
+---
+import Base from '../../../layouts/Base.astro';
+import Subscribe from '../../../components/Subscribe.astro';
+import PostList from '../../../components/PostList.astro';
+import TagCloud from '../../../components/TagCloud.astro';
+import { getPosts, tagCounts } from '../../../lib/blog';
+import { t, langPaths, localePath, otherLang, plural, type Lang } from '../../../i18n';
+
+export const getStaticPaths = () => langPaths();
+
+const { lang } = Astro.props as { lang: Lang };
+const d = t(lang);
+const posts = await getPosts(lang);
+const tags = tagCounts(posts);
+const byYear = new Map<number, typeof posts>();
+for (const p of posts) {
+  const y = p.data.date.getUTCFullYear();
+  byYear.set(y, [...(byYear.get(y) ?? []), p]);
+}
+---
+
+<Base
+  lang={lang}
+  title={`${d.blog.pageTitle} — ${d.site.name}`}
+  description={d.blog.pageDescription}
+  active="blog"
+  altPath={localePath(otherLang(lang), '/blog/')}
+>
+  <section class="sec pt-14">
+    <div class="sec__head" data-r>
+      <h2 class="sec__title y2kfont" set:html={d.blog.archiveTitle} />
+    </div>
+    <p class="lead" data-r>
+      {posts.length} {plural(posts.length, d.blog.postForms)}. {d.blog.archiveLead}
+    </p>
+    <div class="newsgrid">
+      <div>
+        {[...byYear].map(([year, list]) => (
+          <div class="tv mb-[18px]" data-r="left">
+            <span class="tv__head">{year}</span>
+            <PostList posts={list} lang={lang} />
+          </div>
+        ))}
+      </div>
+      <aside class="side" data-rs>
+        <TagCloud tags={tags} lang={lang} />
+        <Subscribe lang={lang} />
+      </aside>
+    </div>
+  </section>
+</Base>

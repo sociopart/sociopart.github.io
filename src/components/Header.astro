@@ -1,0 +1,102 @@
+---
+import Logo from '../assets/sociopart_logo.svg';
+import { t, otherLang, localePath, type Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+  home?: boolean;
+  active?: string;
+  altPath?: string;
+}
+const { lang, home = false, active, altPath } = Astro.props;
+const d = t(lang);
+const other = otherLang(lang);
+const sections = [
+  ['intro', d.nav.intro, '☻'],
+  ['do', d.nav.do, '✦'],
+  ['projects', d.nav.projects, '◢◤'],
+  ['blog', d.nav.blog, '≡'],
+  ['contact', d.nav.contact, '@'],
+] as const;
+const href = (id: string) => (home ? `#${id}` : `${localePath(lang, '/')}#${id}`);
+// в табах и мобильном меню «блог» ведёт на архив, в боковом индексе остаётся якорем секции
+const navHref = (id: string) => (id === 'blog' ? localePath(lang, '/blog/') : href(id));
+const brandHref = home ? '#top' : localePath(lang, '/');
+const switchHref = altPath ?? localePath(other, '/');
+---
+
+<nav class="sidenav" aria-label={d.nav.sections}>
+  {sections.map(([id, label]) => (
+    <a href={href(id)} aria-label={label} class:list={[{ on: active === id }]} />
+  ))}
+</nav>
+
+<div class="mnav" id="mnav">
+  <div class="mnav__head">
+    <div class="page">
+      <div class="nav__inner">
+        <a class="nav__brand y2kfont" href={brandHref}>
+          <Logo />
+          sociopart
+        </a>
+        <a class="burger" href="#!">
+          {d.nav.close}
+        </a>
+      </div>
+    </div>
+  </div>
+  <ul class="mnav__list">
+    {sections.map(([id, label, glyph], i) => (
+      <li>
+        <a class:list={['mnav__link y2kfont', { on: active === id }]} href={navHref(id)} style={`--i:${i}`}>
+          <i>{glyph}</i>
+          {label}
+        </a>
+      </li>
+    ))}
+    <li>
+      <a
+        class="mnav__link y2kfont"
+        href={switchHref}
+        style={`--i:${sections.length}`}
+        hreflang={other}
+        title={d.nav.switchTo}
+      >
+        <i>{other}</i>
+        {other === 'en' ? 'english' : 'русский'}
+      </a>
+    </li>
+  </ul>
+</div>
+
+<header class="nav">
+  <div class="page">
+    <div class="nav__inner">
+      <a class="nav__brand y2kfont" href={brandHref}>
+        <Logo />
+        sociopart
+      </a>
+      <nav class="tabs" aria-label={d.nav.sections}>
+        {sections.map(([id, label]) => (
+          <a class:list={['tab', { 'tab--active': active === id }]} href={navHref(id)}>
+            {label}
+          </a>
+        ))}
+      </nav>
+      <nav class="lang" aria-label="Language">
+        <span class="tab tab--active">{lang}</span>
+        <a class="tab" href={switchHref} hreflang={other} title={d.nav.switchTo}>
+          {other}
+        </a>
+      </nav>
+      <button class="theme" type="button" data-theme-toggle aria-label={d.nav.theme} title={d.nav.theme}>
+        <span class="theme__sun">☀</span>
+        <span class="theme__moon">☾</span>
+      </button>
+      <a class="burger" href="#mnav">
+        <i></i>
+        {d.nav.menu}
+      </a>
+    </div>
+  </div>
+</header>

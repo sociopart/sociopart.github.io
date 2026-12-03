@@ -1,0 +1,35 @@
+---
+import type { Project } from '../data';
+import { t, type Lang } from '../i18n';
+
+interface Props {
+  project: Project;
+  lang: Lang;
+}
+const { project: p, lang } = Astro.props;
+const text = t(lang).projects.items[p.id];
+---
+
+<a class="win" href={p.href} target={p.external ? '_blank' : undefined} rel={p.external ? 'noopener' : undefined}>
+  {p.isNew && <span class="sticker -right-2 top-[34px]">new!</span>}
+  <div class="win__bar">
+    <i></i>
+    <i></i>
+    <i></i>
+  </div>
+  <div class="win__frame">
+    <img class="win__img" src={p.image} alt="" loading="lazy" />
+  </div>
+  <div class="win__body">
+    <h3 class="win__title y2kfont">{text.title}</h3>
+    <p class="win__text">{text.text}</p>
+    <div class="win__foot">
+      <div class="win__tags">
+        {p.tags.map((tag) => (
+          <span class="chip">{tag}</span>
+        ))}
+      </div>
+      <span class="mono">{p.year}</span>
+    </div>
+  </div>
+</a>

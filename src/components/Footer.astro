@@ -1,0 +1,84 @@
+---
+import { t, localePath, type Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const d = t(lang);
+
+const toRoman = (n: number): string => {
+  const digits: [number, string][] = [
+    [1000, 'M'],
+    [900, 'CM'],
+    [500, 'D'],
+    [400, 'CD'],
+    [100, 'C'],
+    [90, 'XC'],
+    [50, 'L'],
+    [40, 'XL'],
+    [10, 'X'],
+    [9, 'IX'],
+    [5, 'V'],
+    [4, 'IV'],
+    [1, 'I'],
+  ];
+  let rest = n;
+  let out = '';
+  for (const [value, glyph] of digits) while (rest >= value) ((out += glyph), (rest -= value));
+  return out;
+};
+const year = toRoman(new Date().getFullYear());
+
+const badgeFiles = import.meta.glob<string>('../assets/badges/*.gif', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+});
+const badgeUrl = (file: string) => badgeFiles[`../assets/badges/${file}`];
+const badges = [
+  { file: 'ie_anim.gif', alt: 'Best viewed with Microsoft Internet Explorer' },
+  { file: 'netscape.gif', alt: 'Netscape Now!' },
+  { file: 'best_viewed_with_eyes.gif', alt: 'Best viewed with eyes' },
+  { file: '800x600.gif', alt: 'Best viewed at 800×600' },
+  { file: 'built_with_microsoft_notepad.gif', alt: 'Built with Microsoft Notepad' },
+  { file: 'y2k.gif', alt: 'Y2K compliant' },
+  { file: 'winamp.gif', alt: 'Winamp' },
+  { file: 'rss-button.gif', alt: 'RSS', href: localePath(lang, '/rss.xml') },
+];
+---
+
+<footer class="footer">
+  <div class="page">
+    <div class="footer__row">
+      <p class="mono m-0">© SOCIOPART {year}</p>
+      <div class="badges">
+        <span class="counter" id="visits" title={d.footer.visitors} data-label={d.footer.visitors}>
+          <i>-</i>
+          <i>-</i>
+          <i>-</i>
+          <i>-</i>
+          <i>-</i>
+          <i>-</i>
+        </span>
+        {badges.map((b) =>
+          b.href ? (
+            <a href={b.href} title={b.alt}>
+              <img class="badge88" src={badgeUrl(b.file)} alt={b.alt} width="88" height="31" loading="lazy" />
+            </a>
+          ) : (
+            <img class="badge88" src={badgeUrl(b.file)} alt={b.alt} width="88" height="31" loading="lazy" />
+          )
+        )}
+      </div>
+    </div>
+    <div class="footer__row footer__row--c">
+      <span class="webring">
+        <a href="#">{d.footer.prev}</a>
+        <em>{d.footer.webring}</em>
+        <a href="#">{d.footer.random}</a>
+        <a href="#">{d.footer.next}</a>
+      </span>
+    </div>
+  </div>
+</footer>

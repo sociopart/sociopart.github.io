@@ -1,0 +1,18 @@
+---
+import { t, localePath, type Lang } from '../i18n';
+import rssBadge from '../assets/badges/rss-button.gif?url';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const d = t(lang).subscribe;
+---
+
+<div class="tv tv--ice">
+  <span class="tv__head">{d.title}</span>
+  <p>{d.text}</p>
+  <a href={localePath(lang, '/rss.xml')} title="RSS">
+    <img class="badge88" src={rssBadge} alt={d.rss} width="88" height="31" loading="lazy" />
+  </a>
+</div>

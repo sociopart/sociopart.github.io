@@ -1,0 +1,24 @@
+---
+import type { Contact } from '../data';
+import { t, type Lang } from '../i18n';
+
+interface Props {
+  contact: Contact;
+  lang: Lang;
+}
+const { contact: c, lang } = Astro.props;
+const text = t(lang).contact.items[c.id];
+---
+
+<a
+  class="ico"
+  href={c.href}
+  title={text.title}
+  target={c.external ? '_blank' : undefined}
+  rel={c.external ? 'noopener' : undefined}
+>
+  <svg>
+    <use href={`#${c.icon}`} />
+  </svg>
+  <span>{text.label}</span>
+</a>

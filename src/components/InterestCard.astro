@@ -1,0 +1,23 @@
+---
+import type { Interest } from '../data';
+import { t, type Lang } from '../i18n';
+
+interface Props {
+  item: Interest;
+  lang: Lang;
+  number?: string;
+}
+const { item, lang, number } = Astro.props;
+const text = t(lang).interests.items[item.id];
+---
+
+<div class="svc__card" data-n={number}>
+  <p class="svc__ico">{item.icon}</p>
+  <h3 class="svc__title y2kfont">{text.title}</h3>
+  <p class="svc__text">{text.text}</p>
+  {text.meta && (
+    <div class="svc__foot">
+      <span class="mono">{text.meta}</span>
+    </div>
+  )}
+</div>

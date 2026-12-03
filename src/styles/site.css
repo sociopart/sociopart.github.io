@@ -1,0 +1,591 @@
+/* layout */
+@layer components {
+  .mono {
+    @apply font-mono text-[12px] tracking-[0.04em] uppercase text-fg-2;
+  }
+
+  .y2kfont {
+    @apply font-y2k font-bold tracking-[0.01em];
+  }
+
+  .press {
+    @apply font-press text-[10px] leading-[1.6] uppercase;
+  }
+
+  .chrome-text {
+    background: var(--chrome);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .page {
+    @apply relative z-[1] mx-auto;
+    width: min(100% - 48px, 1240px);
+
+    @variant max-sm {
+      width: min(100% - 32px, 1240px);
+    }
+  }
+
+  .sec {
+    @apply pt-[120px];
+    @apply max-sm:pt-16;
+  }
+
+  .sec__head {
+    @apply relative mb-12 pb-[22px];
+    @apply flex items-end justify-between gap-6 flex-wrap;
+    @apply border-b border-dashed border-line-2;
+    @apply max-sm:mb-7 max-sm:pb-3.5;
+  }
+
+  .sec__head::after {
+    content: "";
+    @apply absolute left-0 -bottom-px w-40 h-[3px] bg-lime;
+  }
+
+  .sec__title {
+    @apply m-0 text-fg leading-[0.92] normal-case;
+    @apply text-[clamp(44px,7.4vw,104px)];
+    @apply max-sm:text-[clamp(36px,11vw,48px)];
+    text-shadow:
+      0 2px 24px rgba(var(--ink-rgb), 0.8),
+      0 0 60px rgba(198, 255, 61, 0.12);
+  }
+
+  .sec__title em {
+    @apply not-italic text-acid;
+  }
+
+  .sec__link {
+    @apply inline-flex items-center gap-2 px-[18px] py-2.5;
+    @apply font-mono text-[12px] font-medium tracking-[0.06em] uppercase whitespace-nowrap;
+    @apply bg-lime text-lime-ink;
+    @apply transition duration-150 hover:bg-white hover:-translate-y-px;
+    clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  }
+
+  .sec__link svg {
+    @apply w-[15px] h-[15px] flex-none fill-current;
+  }
+
+  .lead {
+    @apply -mt-6 mb-10 max-w-[62ch];
+    @apply text-fg-2 text-[clamp(18px,1.6vw,22px)];
+    @apply max-sm:text-[16px] max-sm:-mt-2 max-sm:mb-6;
+    text-shadow: 0 1px 12px rgba(var(--ink-rgb), 0.9);
+  }
+
+  .lead b {
+    @apply text-fg font-medium;
+  }
+
+  /* появление при прокрутке; без scroll-driven animations элементы просто видны */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      [data-r],
+      [data-rs] > * {
+        animation: reveal-up ease-out both;
+        animation-timeline: view();
+        animation-range: entry 0% entry 35%;
+      }
+
+      [data-r="left"] {
+        animation-name: reveal-left;
+      }
+
+      [data-rs] > * {
+        animation-name: reveal-scale;
+        animation-range: entry calc(var(--n, 0) * 8%) entry calc(35% + var(--n, 0) * 8%);
+      }
+
+      [data-rs] > :nth-child(2) {
+        --n: 1;
+      }
+
+      [data-rs] > :nth-child(3) {
+        --n: 2;
+      }
+
+      [data-rs] > :nth-child(4) {
+        --n: 3;
+      }
+
+      [data-rs] > :nth-child(5) {
+        --n: 4;
+      }
+
+      [data-rs] > :nth-child(n + 6) {
+        --n: 5;
+      }
+    }
+  }
+
+  /* первый экран появляется после загрузчика (--boot задаёт .boot) */
+  .reveal {
+    @apply opacity-0 translate-y-[18px];
+    animation: reveal 0.7s var(--ease-y2k) forwards;
+    animation-delay: calc(var(--boot, 0s) + 0.35s + var(--d, 0s));
+  }
+
+  .glow-cursor {
+    @apply fixed left-0 top-0 w-[520px] h-[520px] -ml-[260px] -mt-[260px];
+    @apply rounded-full pointer-events-none z-[2];
+    @apply mix-blend-screen opacity-50 will-change-transform;
+    @apply transition-opacity duration-[0.4s];
+    background: radial-gradient(circle, rgba(198, 255, 61, 0.22), rgba(122, 215, 255, 0.06) 40%, transparent 70%);
+  }
+
+  @media (hover: none) {
+    .glow-cursor {
+      display: none;
+    }
+  }
+
+  .sidenav {
+    @apply fixed right-[22px] top-1/2 -translate-y-1/2 z-[25];
+    @apply flex flex-col gap-3.5;
+    @apply max-xl:hidden;
+  }
+
+  .sidenav a {
+    @apply flex items-center gap-2.5 py-1 text-fg-3;
+    @apply transition duration-200 hover:text-acid;
+  }
+
+  .sidenav a::after {
+    content: "";
+    @apply w-[18px] h-px bg-current transition-all duration-200;
+  }
+
+  .sidenav a.on {
+    @apply text-acid;
+  }
+
+  .sidenav a.on::after {
+    @apply w-[34px] shadow-[0_0_10px_var(--color-lime)];
+  }
+}
+
+/* boot screen */
+@layer components {
+  html:has(.boot) {
+    --boot: 1.6s;
+  }
+
+  .boot {
+    @apply fixed inset-0 z-[100] bg-bg grid place-items-center;
+    animation: boot-out 0.5s ease-in var(--boot) forwards;
+  }
+
+  .boot__in {
+    @apply text-center;
+  }
+
+  .boot__lights {
+    @apply flex justify-center gap-[18px] mb-[26px];
+  }
+
+  .boot__lamp {
+    @apply w-16 h-16 text-[#26262a];
+  }
+
+  .boot__lamp--1 {
+    animation: lamp1 1.5s steps(1, end) forwards;
+  }
+
+  .boot__lamp--2 {
+    animation: lamp2 1.5s steps(1, end) forwards;
+  }
+
+  .boot__lamp--3 {
+    animation: lamp3 1.5s steps(1, end) forwards;
+  }
+
+  .boot__label {
+    @apply text-fg;
+  }
+
+  .boot__dots i {
+    @apply not-italic;
+    animation: blink 1.2s steps(1) infinite;
+  }
+
+  .boot__dots i:nth-child(2) {
+    animation-delay: 0.4s;
+  }
+
+  .boot__dots i:nth-child(3) {
+    animation-delay: 0.8s;
+  }
+}
+
+/* header */
+@layer components {
+  .nav {
+    @apply sticky top-0 z-30 py-1.5;
+    @apply backdrop-blur-[12px] bg-panel/70 border-b border-line;
+    @apply max-md:py-1;
+  }
+
+  .nav__inner {
+    @apply flex items-center justify-between gap-4 min-h-[54px] py-1.5;
+  }
+
+  .nav__brand {
+    @apply flex flex-none items-center gap-2.5 text-[20px] tracking-[0.02em];
+  }
+
+  /* на 26px тонкое кольцо рябит, подводка делает контур чуть плотнее */
+  .nav__brand svg {
+    @apply w-[26px] h-[26px] text-fg;
+    stroke: currentColor;
+    stroke-width: 14;
+    paint-order: stroke;
+    shape-rendering: geometricPrecision;
+  }
+
+  .tabs {
+    @apply flex ml-auto pl-2;
+    @apply font-mono text-[12px] font-medium tracking-[0.06em] uppercase;
+    @apply max-md:hidden;
+  }
+
+  .tab {
+    @apply relative h-[30px] -ml-2 px-[22px] grid place-items-center;
+    @apply text-lime-ink bg-lime whitespace-nowrap;
+    @apply transition duration-150 hover:bg-white hover:-translate-y-px;
+    clip-path: var(--slant);
+  }
+
+  .tab--active {
+    @apply bg-panel text-cyan inset-ring inset-ring-cyan;
+  }
+
+  .lang {
+    @apply flex ml-3 pl-2 font-mono text-[12px] font-medium tracking-[0.06em] uppercase;
+    @apply max-md:hidden;
+  }
+
+  .lang .tab {
+    @apply px-3.5;
+  }
+
+  .burger {
+    @apply hidden flex-none h-[30px] px-[18px] items-center gap-2;
+    @apply font-mono text-[12px] font-medium tracking-[0.08em] uppercase;
+    @apply text-lime-ink bg-lime border-0 cursor-pointer;
+    @apply max-md:inline-flex;
+    clip-path: var(--slant);
+  }
+
+  .burger i {
+    @apply block w-3.5 h-[9px];
+    background: linear-gradient(
+      #000 0 1.5px,
+      transparent 1.5px 3.75px,
+      #000 3.75px 5.25px,
+      transparent 5.25px 7.5px,
+      #000 7.5px
+    );
+  }
+
+  /* мобильное меню открывается ссылкой на #mnav, закрывается любой другой ссылкой */
+  .mnav {
+    @apply fixed inset-0 z-[60] flex flex-col bg-panel/95 opacity-0 invisible;
+    transition:
+      opacity 0.25s,
+      visibility 0s linear 0.25s;
+  }
+
+  .mnav::before {
+    content: "";
+    @apply absolute inset-0 pointer-events-none;
+    background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 3px);
+  }
+
+  .mnav:target {
+    @apply opacity-100 visible;
+    transition: opacity 0.25s;
+  }
+
+  html:has(.mnav:target) {
+    @apply overflow-hidden;
+  }
+
+  .mnav__head {
+    @apply py-1 border-b border-line;
+  }
+
+  .mnav__list {
+    @apply mx-auto my-auto p-0 list-none flex flex-col gap-2.5;
+    width: min(100% - 48px, 1240px);
+
+    @variant max-sm {
+      width: min(100% - 32px, 1240px);
+    }
+  }
+
+  .mnav__link {
+    @apply flex items-baseline gap-3.5 px-5 py-3;
+    @apply text-fg bg-glass inset-ring inset-ring-line-2;
+    @apply text-[clamp(26px,8vw,40px)];
+    @apply opacity-0 -translate-x-[30px];
+    clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+    transition:
+      opacity 0.4s var(--ease-y2k),
+      translate 0.4s var(--ease-y2k),
+      background 0.15s;
+    transition-delay: calc(var(--i, 0) * 60ms);
+  }
+
+  .mnav:target .mnav__link {
+    @apply opacity-100 translate-x-0;
+  }
+
+  .mnav__link i {
+    @apply not-italic font-mono font-normal text-[11px] leading-none text-acid;
+  }
+
+  .mnav__link.on,
+  .mnav__link:active {
+    @apply bg-lime text-black;
+  }
+
+  .mnav__link.on i {
+    @apply text-black;
+  }
+}
+
+/* bits */
+@layer components {
+  .sticker {
+    @apply absolute z-[7] px-[11px] py-[7px];
+    @apply bg-lime text-black font-silk text-[9px] tracking-[0.08em] uppercase;
+    @apply -rotate-6 shadow-[0_8px_20px_rgba(0,0,0,0.55)] pointer-events-none;
+    @apply max-sm:hidden;
+  }
+
+  .new {
+    @apply inline-block ml-2.5 px-1.5 pt-1 pb-[3px] align-middle;
+    @apply font-press text-[8px] leading-none text-white bg-red;
+    @apply -rotate-[5deg];
+    animation: blink 1.1s steps(2) infinite;
+  }
+
+  .webring {
+    @apply inline-flex items-center gap-3 px-3.5 py-[9px];
+    @apply border border-dashed border-line-2;
+    @apply font-silk text-[9px] tracking-[0.08em] uppercase text-fg-2;
+  }
+
+  .webring a:hover {
+    @apply text-acid;
+  }
+
+  .webring em {
+    @apply not-italic text-cyan;
+  }
+
+  .uc {
+    @apply flex items-center gap-4 mt-[18px] p-2 border border-line-2;
+    @apply max-sm:flex-wrap;
+    background: repeating-linear-gradient(135deg, var(--color-lime) 0 14px, #000 14px 28px);
+  }
+
+  .uc span {
+    @apply px-3 py-2 bg-black text-lime whitespace-nowrap;
+    @apply font-press text-[9px] leading-normal;
+  }
+
+  .uc p {
+    @apply m-0 px-3 py-1.5 bg-panel/85 text-[13px] text-fg-2;
+  }
+
+  .chip {
+    @apply px-[11px] py-[3px] bg-bg-3 inset-ring inset-ring-line-2;
+    @apply font-mono text-[11px] text-fg-2;
+    @apply transition duration-150;
+    clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  }
+
+  .chip:hover,
+  .chip.on {
+    @apply bg-lime text-black inset-ring-lime;
+  }
+
+  .btn {
+    @apply inline-flex items-center gap-2.5 px-7 py-[13px];
+    @apply font-mono text-[13px] font-medium tracking-[0.08em] uppercase;
+    @apply text-fg bg-glass inset-ring inset-ring-line-2;
+    @apply transition duration-200 ease-y2k;
+    @apply hover:bg-white hover:text-black hover:-translate-y-0.5;
+    clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+  }
+
+  .btn--primary {
+    @apply bg-lime text-lime-ink inset-ring-lime hover:bg-white;
+  }
+}
+
+/* blog */
+@layer components {
+  .newsgrid {
+    @apply grid grid-cols-[1fr_320px] gap-[18px] items-start;
+    @apply max-md:grid-cols-1;
+  }
+
+  .tv {
+    @apply relative px-[26px] pt-[30px] pb-[26px];
+    @apply bg-glass backdrop-blur-[10px] text-fg border border-line;
+    @apply max-sm:px-4 max-sm:pt-[26px] max-sm:pb-[18px];
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%);
+  }
+
+  .tv__head {
+    @apply absolute top-0 right-0 py-1.5 pr-3.5 pl-6;
+    @apply bg-lime text-lime-ink font-mono text-[12px] tracking-[0.08em] uppercase;
+    clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%);
+  }
+
+  .tv__item {
+    @apply grid grid-cols-[118px_1fr] gap-[18px] py-[22px];
+    @apply border-b border-dashed border-line-2;
+    @apply transition-[padding] duration-200 hover:pl-2.5;
+    @apply max-sm:grid-cols-1 max-sm:gap-1.5;
+  }
+
+  .tv__item:last-of-type {
+    @apply border-b-0;
+  }
+
+  .tv__date {
+    @apply inline-block self-start pl-[9px] pr-3.5 py-[3px];
+    @apply bg-blue text-white font-mono text-[11px] tracking-[0.06em];
+    clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  }
+
+  .tv__title {
+    @apply block m-0 mb-2 text-[24px] font-semibold leading-[1.2] tracking-[-0.01em];
+    @apply text-acid transition duration-150;
+    @apply max-sm:text-[20px];
+  }
+
+  .tv__item:hover .tv__title {
+    @apply text-fg;
+  }
+
+  .tv__text {
+    @apply m-0 text-[16px] text-fg-2;
+  }
+
+  .tv__meta {
+    @apply mt-2 font-mono text-[12px] tracking-[0.06em] uppercase text-fg-3;
+  }
+
+  .tv__all {
+    @apply inline-flex items-center gap-2 mt-3 px-[18px] py-2.5;
+    @apply bg-lime text-lime-ink text-[14px] font-semibold;
+    clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  }
+
+  .tv--ice {
+    @apply px-[18px] pt-11 pb-[18px];
+  }
+
+  .tv--ice .tv__head {
+    @apply bg-blue text-white;
+  }
+
+  .tv--ice p {
+    @apply m-0 mb-3 text-[14px] text-fg-2;
+  }
+
+  .side {
+    @apply flex flex-col gap-3.5;
+  }
+
+  .tags {
+    @apply flex flex-wrap gap-1.5;
+  }
+
+  .tags .chip {
+    @apply text-fg;
+  }
+}
+
+/* footer */
+@layer components {
+  .footer {
+    @apply relative z-[1] mt-24 pt-12 pb-[30px] border-t border-line;
+    @apply max-sm:mt-14 max-sm:pt-8;
+    background: linear-gradient(180deg, transparent, rgba(var(--ink-rgb), 0.7));
+  }
+
+  .footer__row {
+    @apply flex items-center justify-between gap-4 flex-wrap;
+    @apply max-sm:flex-col max-sm:items-start;
+  }
+
+  .footer__row + .footer__row {
+    @apply mt-[18px] pt-[18px] border-t border-dashed border-line;
+  }
+
+  .footer__row--c {
+    @apply justify-center max-sm:items-center;
+  }
+
+  .badges {
+    @apply flex items-center gap-1.5 flex-nowrap max-md:flex-wrap;
+  }
+
+  .badge88 {
+    @apply block w-[88px] h-[31px];
+    image-rendering: pixelated;
+  }
+
+  .counter {
+    @apply inline-flex gap-0.5 px-1.5 py-1 bg-black border border-line-2;
+  }
+
+  .counter i {
+    @apply not-italic px-[3px] font-vt text-[20px] leading-none text-lime bg-[#111];
+  }
+}
+
+/* light theme */
+@layer components {
+  [data-theme="light"] .glow-cursor {
+    @apply hidden;
+  }
+
+  [data-theme="light"] .hero__title,
+  [data-theme="light"] .hero__title em,
+  [data-theme="light"] .hero__text,
+  [data-theme="light"] .sec__title,
+  [data-theme="light"] .lead,
+  [data-theme="light"] .contact__title,
+  [data-theme="light"] .contact__text,
+  [data-theme="light"] .post__title,
+  [data-theme="light"] .post__lead,
+  [data-theme="light"] .svc__ico {
+    text-shadow: none;
+  }
+
+  .theme {
+    @apply grid place-items-center h-[30px] px-3 ml-2 flex-none max-md:ml-auto;
+    @apply bg-lime text-lime-ink border-0 cursor-pointer text-[15px] leading-none;
+    @apply transition duration-150 hover:bg-white;
+    clip-path: var(--slant);
+  }
+
+  .theme__moon,
+  [data-theme="light"] .theme__sun {
+    @apply hidden;
+  }
+
+  [data-theme="light"] .theme__moon {
+    @apply inline;
+  }
+}

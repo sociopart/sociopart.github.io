@@ -1,0 +1,42 @@
+---
+import Base from '../../../../layouts/Base.astro';
+import PostList from '../../../../components/PostList.astro';
+import TagCloud from '../../../../components/TagCloud.astro';
+import { tagPaths, type Post } from '../../../../lib/blog';
+import { t, localePath, otherLang, type Lang } from '../../../../i18n';
+
+export const getStaticPaths = () => tagPaths();
+
+const { lang, tag, posts, all } = Astro.props as { lang: Lang; tag: string; posts: Post[]; all: [string, number][] };
+const d = t(lang);
+---
+
+<Base
+  lang={lang}
+  title={`#${tag} — ${d.site.name}`}
+  description={`${d.blog.tagDescription} ${tag}.`}
+  active="blog"
+  altPath={localePath(otherLang(lang), '/blog/')}
+>
+  <section class="sec pt-14">
+    <div class="sec__head" data-r>
+      <h2 class="sec__title y2kfont">
+        {d.blog.tagTitle} <em>#{tag}</em>
+      </h2>
+      <a class="sec__link" href={localePath(lang, '/blog/')}>
+        {d.blog.tagAll}
+      </a>
+    </div>
+    <div class="newsgrid">
+      <div class="tv" data-r="left">
+        <span class="tv__head">
+          {posts.length} {d.blog.tagCount}
+        </span>
+        <PostList posts={posts} lang={lang} showNew={false} />
+      </div>
+      <aside class="side" data-rs>
+        <TagCloud tags={all} lang={lang} current={tag} />
+      </aside>
+    </div>
+  </section>
+</Base>

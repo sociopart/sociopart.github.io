@@ -1,0 +1,194 @@
+/* Фон: планета three.js в #earth, CSS-звёзды как запасной вариант (html.no-earth),
+   затемнение, сканлайны и виньетка поверх. На светлой теме всё это выключено. */
+
+@layer components {
+  .bg {
+    @apply fixed inset-0 z-0 pointer-events-none overflow-hidden;
+    background: radial-gradient(120% 80% at 50% 0, #0f1016 0, #0a0a0b 60%, #050506 100%);
+  }
+
+  .bg__earth {
+    @apply absolute inset-0 opacity-0 transition-opacity duration-[1.6s];
+  }
+
+  .bg__earth canvas {
+    @apply block w-full! h-full!;
+  }
+
+  .earth-ready .bg__earth {
+    @apply opacity-100;
+  }
+
+  .bg__dim {
+    @apply absolute inset-0;
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.3) 40%, rgba(0, 0, 0, 0.45));
+  }
+
+  .bg__scan {
+    @apply absolute inset-0 mix-blend-multiply opacity-80;
+    background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.55) 0 1px, transparent 1px 3px);
+  }
+
+  .bg__vignette {
+    @apply absolute inset-0;
+    background: radial-gradient(120% 90% at 50% 40%, transparent 50%, rgba(0, 0, 0, 0.8));
+  }
+
+  .bg__css {
+    @apply absolute inset-0 hidden;
+  }
+
+  .no-earth .bg__css {
+    @apply block;
+  }
+
+  .bg__stars {
+    @apply absolute bg-repeat;
+    inset: -20% -10% -10% -10%;
+  }
+
+  .bg__stars--1 {
+    @apply opacity-55;
+    background-size: 260px 260px;
+    animation: drift1 160s linear infinite;
+    background-image:
+      radial-gradient(1px 1px at 165px 77px, #c6ff3d 50%, transparent 100%),
+      radial-gradient(1px 1px at 37px 48px, #dfe6ff 50%, transparent 100%),
+      radial-gradient(1px 1px at 109px 19px, #fff 50%, transparent 100%),
+      radial-gradient(1px 1px at 214px 35px, #fff 50%, transparent 100%),
+      radial-gradient(1px 1px at 31px 203px, #fff 50%, transparent 100%),
+      radial-gradient(1px 1px at 23px 68px, #dfe6ff 50%, transparent 100%),
+      radial-gradient(1px 1px at 52px 96px, #dfe6ff 50%, transparent 100%),
+      radial-gradient(1px 1px at 218px 160px, #c6ff3d 50%, transparent 100%),
+      radial-gradient(1px 1px at 185px 153px, #fff 50%, transparent 100%),
+      radial-gradient(1px 1px at 124px 41px, #dfe6ff 50%, transparent 100%),
+      radial-gradient(1px 1px at 175px 229px, #dfe6ff 50%, transparent 100%),
+      radial-gradient(1px 1px at 60px 214px, #fff 50%, transparent 100%),
+      radial-gradient(1px 1px at 39px 160px, #dfe6ff 50%, transparent 100%),
+      radial-gradient(1px 1px at 254px 233px, #fff 50%, transparent 100%),
+      radial-gradient(1px 1px at 138px 242px, #fff 50%, transparent 100%),
+      radial-gradient(1px 1px at 86px 59px, #c6ff3d 50%, transparent 100%),
+      radial-gradient(1px 1px at 111px 147px, #fff 50%, transparent 100%),
+      radial-gradient(1px 1px at 203px 200px, #c6ff3d 50%, transparent 100%),
+      radial-gradient(1px 1px at 42px 90px, #fff 50%, transparent 100%),
+      radial-gradient(1px 1px at 134px 144px, #fff 50%, transparent 100%),
+      radial-gradient(1px 1px at 27px 233px, #c6ff3d 50%, transparent 100%),
+      radial-gradient(1px 1px at 106px 225px, #fff 50%, transparent 100%),
+      radial-gradient(1px 1px at 36px 106px, #c6ff3d 50%, transparent 100%),
+      radial-gradient(1px 1px at 129px 177px, #dfe6ff 50%, transparent 100%);
+  }
+
+  .bg__stars--2 {
+    @apply opacity-80;
+    background-size: 420px 420px;
+    animation:
+      drift2 110s linear infinite,
+      twinkle2 6s ease-in-out infinite;
+    background-image:
+      radial-gradient(1px 1px at 245px 354px, #9fd8ff 50%, transparent 100%),
+      radial-gradient(2px 2px at 353px 278px, #fff 50%, transparent 100%),
+      radial-gradient(2px 2px at 329px 46px, #fff 50%, transparent 100%),
+      radial-gradient(2px 2px at 85px 182px, #9fd8ff 50%, transparent 100%),
+      radial-gradient(1px 1px at 418px 205px, #9fd8ff 50%, transparent 100%),
+      radial-gradient(2px 2px at 14px 404px, #fff 50%, transparent 100%),
+      radial-gradient(2px 2px at 132px 99px, #fff 50%, transparent 100%),
+      radial-gradient(1px 1px at 240px 100px, #fff 50%, transparent 100%),
+      radial-gradient(2px 2px at 198px 400px, #9fd8ff 50%, transparent 100%),
+      radial-gradient(2px 2px at 410px 369px, #c6ff3d 50%, transparent 100%),
+      radial-gradient(1px 1px at 87px 65px, #fff 50%, transparent 100%),
+      radial-gradient(2px 2px at 302px 238px, #9fd8ff 50%, transparent 100%),
+      radial-gradient(1px 1px at 10px 7px, #fff 50%, transparent 100%),
+      radial-gradient(2px 2px at 391px 300px, #fff 50%, transparent 100%);
+  }
+
+  .bg__stars--3 {
+    background-size: 640px 640px;
+    animation:
+      drift3 80s linear infinite,
+      twinkle2 9s ease-in-out -3s infinite;
+    background-image:
+      radial-gradient(2px 2px at 557px 429px, #fff 50%, transparent 100%),
+      radial-gradient(3px 3px at 362px 469px, #ffe9a6 50%, transparent 100%),
+      radial-gradient(2px 2px at 513px 133px, #ffe9a6 50%, transparent 100%),
+      radial-gradient(3px 3px at 536px 522px, #fff 50%, transparent 100%),
+      radial-gradient(2px 2px at 176px 144px, #7ad7ff 50%, transparent 100%),
+      radial-gradient(3px 3px at 569px 63px, #7ad7ff 50%, transparent 100%),
+      radial-gradient(2px 2px at 195px 283px, #fff 50%, transparent 100%),
+      radial-gradient(3px 3px at 519px 253px, #ffe9a6 50%, transparent 100%);
+  }
+
+  .bg__nebula {
+    @apply absolute rounded-full blur-[60px] mix-blend-screen;
+    animation: nebula 18s ease-in-out infinite;
+  }
+
+  .bg__nebula--1 {
+    @apply left-1/2 -top-[25vh] w-[90vw] h-[70vh] -translate-x-1/2;
+    background: radial-gradient(50% 50% at 50% 50%, rgba(198, 255, 61, 0.16), transparent 70%);
+  }
+
+  .bg__nebula--2 {
+    @apply left-[5%] top-[35vh] w-[55vw] h-[55vh];
+    background: radial-gradient(50% 50% at 50% 50%, rgba(122, 215, 255, 0.13), transparent 70%);
+    animation: nebula2 24s ease-in-out -6s infinite;
+  }
+}
+
+/* light theme */
+@layer components {
+  [data-theme="light"] .bg {
+    background:
+      radial-gradient(rgba(0, 0, 0, 0.13) 1px, transparent 1.2px) 0 0 / 22px 22px,
+      linear-gradient(180deg, #f7f7f4, #eeeeea);
+  }
+
+  [data-theme="light"] .bg__earth,
+  [data-theme="light"] .bg__css,
+  [data-theme="light"] .bg__dim,
+  [data-theme="light"] .bg__vignette {
+    @apply hidden;
+  }
+
+  [data-theme="light"] .bg__scan {
+    @apply mix-blend-normal opacity-100;
+    background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.045) 0 1px, transparent 1px 3px);
+  }
+}
+
+@keyframes drift1 {
+  to {
+    transform: translate3d(-260px, 130px, 0);
+  }
+}
+
+@keyframes drift2 {
+  to {
+    transform: translate3d(-420px, 210px, 0);
+  }
+}
+
+@keyframes drift3 {
+  to {
+    transform: translate3d(-640px, 320px, 0);
+  }
+}
+
+@keyframes twinkle2 {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@keyframes nebula {
+  50% {
+    transform: translateX(-50%) scale(1.12) rotate(6deg);
+    opacity: 0.75;
+  }
+}
+
+@keyframes nebula2 {
+  50% {
+    transform: scale(1.15) rotate(-5deg);
+    opacity: 0.7;
+  }
+}

@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Earth Intro</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas { display: block; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<script type="module">
+import * as THREE from 'three';
+
+/*
+  Reconstructed frame-by-frame from the reference clip:
+  - the clip is a seamless loop of 20.933 s; the globe spins at a constant rate,
+    exactly one turn per loop;
+  - the bright background stars are a static, screen-locked backdrop;
+  - the "wind" is faint specks streaming radially away from the planet along
+    fixed rays (dotted lanes fanning out from the limb).
+  The globe's on-screen centre and radius below were measured from the clip by
+  fitting a circle to the atmosphere rim (2.5–19 s); the sweep through the loop
+  seam (19.5–2 s) was taken from the left/right limbs visible in the clip.
+*/
+
+const TEX = './img/';
+const params = new URLSearchParams(location.search);
+
+const PERIOD = 20.933;           // loop length, s
+const FOV = 40;                  // vertical field of view, deg
+const AXIS_TILT = 22;            // planet axis tilted toward the camera, deg
+// Sun direction (camera space == world space, the camera never rotates):
+// angle from the view axis toward screen-right, fitted per key so the lit share of the
+// globe matches the clip frame by frame.
+const SUN_KEYS = [[0, 100], [0.4, 90], [0.8, 84], [1.2, 84], [1.6, 88], [2, 90], [2.5, 90],
+                  [3, 94], [5, 104], [7, 112], [9, 114], [10.5, 112], [12, 106], [13.5, 108],
+                  [15, 106], [16.5, 117], [18, 122], [19, 121], [19.5, 114.9], [20, 108.7], [20.5, 105.7]];
+const SUN_ELEV = 15;             // deg
+const SUN = new THREE.Vector3();
+
+// ---------- renderer / scene ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: params.has('debug') });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(FOV, innerWidth / innerHeight, 0.005, 3000);
+
+// ---------- textures ----------
+const loader = new THREE.TextureLoader();
+const loadTex = (name, srgb) => new Promise((res, rej) => loader.load(TEX + name, t => {
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  res(t);
+}, undefined, rej));
+
+const [dayMap, nightMap, brcMap] = await Promise.all([
+  loadTex('earth_day_4096.jpg', true),
+  loadTex('earth_night_4096.jpg', true),
+  loadTex('earth_bump_roughness_clouds_4096.jpg', false), // R bump, G roughness, B clouds
+]);
+
+// tunable look (exposed on window.__earth.look for calibration)
+const look = {
+  day: { value: 1.75 },      // lit surface gain
+  cloud: { value: 2.1 },    // lit cloud gain
+  lights: { value: 5.0 },    // city lights gain
+  rim: { value: 0.9 },       // atmosphere rim gain
+};
+
+// ---------- earth ----------
+const tilt = new THREE.Group();
+tilt.rotation.x = THREE.MathUtils.degToRad(AXIS_TILT);
+const spin = new THREE.Group();
+tilt.add(spin);
+scene.add(tilt);
+
+function sunDegRaw(t) {
+  t = ((t % PERIOD) + PERIOD) % PERIOD;
+  const L = [[SUN_KEYS.at(-2)[0] - PERIOD, SUN_KEYS.at(-2)[1]], [SUN_KEYS.at(-1)[0] - PERIOD, SUN_KEYS.at(-1)[1]],
+             ...SUN_KEYS, [SUN_KEYS[0][0] + PERIOD, SUN_KEYS[0][1]], [SUN_KEYS[1][0] + PERIOD, SUN_KEYS[1][1]]];
+  let i = 1; while (t > L[i + 1][0]) i++;
+  const u = (t - L[i][0]) / (L[i + 1][0] - L[i][0]);
+  return cr(L[i - 1][1], L[i][1], L[i + 1][1], L[i + 2][1], u);
+}
+function sunAt(t, out) {
+  const a = THREE.MathUtils.degToRad(track(TR.sun, t));
+  const e = THREE.MathUtils.degToRad(SUN_ELEV);
+  return out.set(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e));
+}
+function cr(p0, p1, p2, p3, u) {
+  return 0.5 * (2 * p1 + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (-p0 + 3 * p1 - 3 * p2 + p3) * u * u * u);
+}
+
+const vtx = /* glsl */`
+  varying vec2 vUv; varying vec3 vN; varying vec3 vP;
+  void main() {
+    vUv = uv;
+    vN = normalize(mat3(modelMatrix) * normal);
+    vec4 wp = modelMatrix * vec4(position, 1.0);
+    vP = wp.xyz;
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  }`;
+
+const earthMat = new THREE.ShaderMaterial({
+  uniforms: {
+    dayMap: { value: dayMap }, nightMap: { value: nightMap }, brcMap: { value: brcMap },
+    sunDir: { value: SUN }, dayGain: look.day, lightsGain: look.lights, rimGain: look.rim,
+  },
+  vertexShader: vtx,
+  fragmentShader: /* glsl */`
+    uniform sampler2D dayMap, nightMap, brcMap; uniform vec3 sunDir;
+    uniform float dayGain, lightsGain, rimGain;
+    varying vec2 vUv; varying vec3 vN; varying vec3 vP;
+    void main() {
+      vec3 N = normalize(vN);
+      vec3 V = normalize(cameraPosition - vP);
+      float d = dot(N, sunDir);
+      vec3 brc = texture2D(brcMap, vUv).rgb;
+      float water = 1.0 - smoothstep(0.35, 0.65, brc.g);
+      float cloud = smoothstep(0.15, 1.0, brc.b);
+
+      // surface: deep blue ocean, muted land
+      vec3 day = texture2D(dayMap, vUv).rgb;
+      day = mix(vec3(dot(day, vec3(0.3, 0.59, 0.11))), day, 0.65) * vec3(0.92, 1.0, 1.08);  // muted land, as in the clip
+      day = mix(day, day * vec3(0.30, 0.62, 1.45) + vec3(0.0, 0.015, 0.07), water);
+      float light = smoothstep(-0.03, 0.42, d);
+      vec3 col = day * light * dayGain;
+
+      // tight sun glint on water
+      vec3 H = normalize(sunDir + V);
+      col += vec3(0.5, 0.7, 1.0) * pow(max(dot(N, H), 0.0), 160.0) * water * light * 0.12;
+
+      // city lights: pale, crisp, only in darkness
+      float nightMask = 1.0 - smoothstep(-0.10, 0.04, d);
+      vec3 nl = pow(max(texture2D(nightMap, vUv).rgb - 0.035, 0.0) / 0.965, vec3(1.1));
+      vec3 lights = mix(vec3(dot(nl, vec3(0.4, 0.45, 0.15))), nl, 0.2) * vec3(0.95, 0.97, 1.0);
+      col += lights * lightsGain * nightMask * (1.0 - cloud * 0.6);
+
+      // atmosphere: blue haze on the lit limb, thin blue line on the night limb
+      float nv = max(dot(N, V), 0.0);
+      float lit = smoothstep(-0.25, 0.45, d);
+      col = mix(col, vec3(0.20, 0.45, 1.0) * 0.55 * dayGain / 0.55, pow(1.0 - nv, 2.4) * lit * 0.45);
+      col += vec3(0.10, 0.28, 1.0) * pow(1.0 - nv, 10.0) * (0.25 + 0.5 * lit) * rimGain;
+
+      gl_FragColor = vec4(col, 1.0);
+      #include <colorspace_fragment>
+    }`,
+});
+spin.add(new THREE.Mesh(new THREE.SphereGeometry(1, 200, 100), earthMat));
+
+const cloudMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false,
+  uniforms: { brcMap: { value: brcMap }, sunDir: { value: SUN }, cloudGain: look.cloud },
+  vertexShader: vtx,
+  fragmentShader: /* glsl */`
+    uniform sampler2D brcMap; uniform vec3 sunDir; uniform float cloudGain;
+    varying vec2 vUv; varying vec3 vN; varying vec3 vP;
+    void main() {
+      float d = dot(normalize(vN), sunDir);
+      float a = smoothstep(0.2, 1.0, texture2D(brcMap, vUv).b);
+      float light = smoothstep(-0.03, 0.42, d);
+      vec3 col = vec3(0.88, 0.94, 1.0) * light * cloudGain + vec3(0.10, 0.13, 0.20) * (1.0 - light);
+      gl_FragColor = vec4(col, a * (0.35 + 0.6 * light));
+      #include <colorspace_fragment>
+    }`,
+});
+const clouds = new THREE.Mesh(new THREE.SphereGeometry(1.005, 200, 100), cloudMat);
+spin.add(clouds);
+
+// outer glow ring
+const atmoMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending,
+  uniforms: { sunDir: { value: SUN }, rimGain: look.rim },
+  vertexShader: vtx,
+  fragmentShader: /* glsl */`
+    uniform vec3 sunDir; uniform float rimGain; varying vec3 vN; varying vec3 vP;
+    void main() {
+      vec3 N = normalize(vN);
+      vec3 V = normalize(cameraPosition - vP);
+      float r = -dot(V, N);                        // 0 at the outer edge, ~0.3 at the limb
+      float lit = smoothstep(-0.4, 0.4, dot(N, sunDir));
+      float glow = pow(smoothstep(0.0, 0.3, r), mix(10.0, 3.0, lit));
+      vec3 col = mix(vec3(0.10, 0.25, 1.0), vec3(0.35, 0.65, 1.0), lit);
+      gl_FragColor = vec4(col * glow * (0.2 + 0.55 * lit) * rimGain, 1.0);
+    }`,
+});
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(1.035, 128, 64), atmoMat));
+
+// ---------- point sprites (shared shader) ----------
+function pointsMaterial() {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { time: { value: 0 }, pr: { value: renderer.getPixelRatio() }, near: { value: 0 } },
+    vertexShader: /* glsl */`
+      attribute float size; attribute float bright; attribute float seed;
+      uniform float time, pr, near; varying float vB;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        float dist = -mv.z;
+        // near-field dust gets a little bigger when close, never huge
+        float s = near > 0.5 ? size * clamp(2.2 / dist, 0.7, 2.0) : size;
+        gl_PointSize = s * pr;
+        float tw = 0.82 + 0.18 * sin(time * (1.3 + 2.5 * seed) + seed * 80.0);
+        vB = bright * tw * (near > 0.5 ? smoothstep(0.04, 0.25, dist) : 1.0);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */`
+      varying float vB;
+      void main() {
+        float d = length(gl_PointCoord - 0.5);
+        gl_FragColor = vec4(vec3(0.9, 0.94, 1.0) * vB * smoothstep(0.5, 0.1, d), 1.0);
+      }`,
+  });
+}
+function makePoints(N, place, near) {
+  const pos = new Float32Array(N * 3), size = new Float32Array(N), bright = new Float32Array(N), seed = new Float32Array(N);
+  const v = new THREE.Vector3();
+  for (let i = 0; i < N; i++) {
+    const o = place(v);
+    pos.set([v.x, v.y, v.z], i * 3);
+    size[i] = o.size; bright[i] = o.bright; seed[i] = Math.random();
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('size', new THREE.BufferAttribute(size, 1));
+  g.setAttribute('bright', new THREE.BufferAttribute(bright, 1));
+  g.setAttribute('seed', new THREE.BufferAttribute(seed, 1));
+  const m = pointsMaterial();
+  m.uniforms.near.value = near ? 1 : 0;
+  const p = new THREE.Points(g, m);
+  p.frustumCulled = false;
+  scene.add(p);
+  return p;
+}
+
+// background stars: a screen-locked backdrop (child of the camera), as in the clip
+const stars = makePoints(60000, v => {
+  v.randomDirection().multiplyScalar(1500);
+  const r = Math.random();
+  return { size: r < 0.93 ? 1.3 + Math.random() * 0.9 : 2.2 + Math.random() * 1.4,
+           bright: 0.25 + Math.pow(Math.random(), 3.0) * 1.1 };
+}, false);
+scene.remove(stars); camera.add(stars); scene.add(camera);
+
+// particle "wind": specks stream radially outward from the planet along fixed rays,
+// several per ray (measured in the clip: dotted lanes fanning out from the limb,
+// each speck moving away from the globe at ~0.4 planet radii per second).
+const WIND = { rays: 1700, perRay: 4, from: 1.02, length: 3.0, laps: 3 };  // laps per loop -> seamless
+const dust = (() => {
+  const N = WIND.rays * WIND.perRay;
+  const dir = new Float32Array(N * 3), phase = new Float32Array(N), bright = new Float32Array(N), seed = new Float32Array(N);
+  const v = new THREE.Vector3();
+  for (let r = 0; r < WIND.rays; r++) {
+    v.randomDirection();
+    const b = 0.6 + Math.pow(Math.random(), 2.0) * 1.0;
+    const ph0 = Math.random();
+    for (let k = 0; k < WIND.perRay; k++) {
+      const i = r * WIND.perRay + k;
+      dir.set([v.x, v.y, v.z], i * 3);
+      phase[i] = (ph0 + k / WIND.perRay + (Math.random() - 0.5) * 0.08 + 1) % 1;
+      bright[i] = b * (0.8 + Math.random() * 0.4);
+      seed[i] = Math.random();
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(dir, 3));
+  g.setAttribute('phase', new THREE.BufferAttribute(phase, 1));
+  g.setAttribute('bright', new THREE.BufferAttribute(bright, 1));
+  g.setAttribute('seed', new THREE.BufferAttribute(seed, 1));
+  const m = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { time: { value: 0 }, pr: { value: renderer.getPixelRatio() },
+                from: { value: WIND.from }, len: { value: WIND.length }, rate: { value: WIND.laps / PERIOD } },
+    vertexShader: /* glsl */`
+      attribute float phase, bright, seed; uniform float time, pr, from, len, rate; varying float vB;
+      void main() {
+        float u = fract(phase + time * rate);              // 0 at the surface -> 1 far out
+        vec3 p = position * (from + len * u);
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        float dist = -mv.z;
+        gl_PointSize = clamp((1.8 + 1.2 * seed) * 2.6 / dist, 1.4, 3.6) * pr;
+        float fade = smoothstep(0.0, 0.06, u) * (1.0 - smoothstep(0.45, 1.0, u));
+        vB = bright * fade * smoothstep(0.05, 0.3, dist);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */`
+      varying float vB;
+      void main() {
+        float d = length(gl_PointCoord - 0.5);
+        gl_FragColor = vec4(vec3(0.9, 0.94, 1.0) * vB * smoothstep(0.5, 0.1, d), 1.0);
+      }`,
+  });
+  const p = new THREE.Points(g, m);
+  p.frustumCulled = false;
+  scene.add(p);
+  return p;
+})();
+
+// ---------- camera path: measured globe centre (cx of width, cy of height) and radius (of height) ----------
+const K = [
+  // sweep through the loop seam (from the limbs and from Taiwan's size/position)
+  [0.00, 0.416, 0.580, 1.02], [0.40, 0.540, 0.500, 1.05], [0.80, 0.640, 0.430, 1.04],
+  [1.20, 0.665, 0.370, 1.00], [1.60, 0.680, 0.320, 0.96], [2.00, 0.690, 0.280, 0.92],
+  // measured (circle fit on the atmosphere rim)
+  [2.5, 0.703, 0.247, 0.894], [3.0, 0.716, 0.226, 0.877], [3.5, 0.725, 0.215, 0.868],
+  [4.0, 0.706, 0.229, 0.821], [4.5, 0.690, 0.254, 0.782], [5.0, 0.667, 0.275, 0.743],
+  [5.5, 0.647, 0.305, 0.711], [6.0, 0.624, 0.340, 0.675], [6.5, 0.605, 0.363, 0.648],
+  [7.0, 0.584, 0.397, 0.617], [7.5, 0.565, 0.424, 0.593], [8.0, 0.548, 0.441, 0.570],
+  [8.5, 0.537, 0.464, 0.553], [9.0, 0.527, 0.475, 0.539], [9.5, 0.521, 0.486, 0.528],
+  [10.0, 0.518, 0.492, 0.522], [10.5, 0.515, 0.494, 0.524], [11.0, 0.507, 0.505, 0.533],
+  [11.5, 0.496, 0.531, 0.544], [12.0, 0.486, 0.566, 0.549], [12.5, 0.472, 0.596, 0.563],
+  [13.0, 0.443, 0.643, 0.589], [13.5, 0.416, 0.690, 0.617], [14.0, 0.385, 0.738, 0.640],
+  [14.5, 0.360, 0.773, 0.660], [15.0, 0.329, 0.822, 0.692], [15.5, 0.306, 0.855, 0.714],
+  [16.0, 0.290, 0.879, 0.737], [16.5, 0.283, 0.891, 0.758], [17.0, 0.289, 0.872, 0.775],
+  [17.5, 0.311, 0.847, 0.787], [18.0, 0.331, 0.818, 0.825], [19.0, 0.342, 0.793, 0.859],
+  [19.5, 0.310, 0.700, 0.920], [20.2, 0.380, 0.630, 0.980], [20.5, 0.400, 0.605, 1.000],
+];
+const LK = [...K.slice(-2).map(k => [k[0] - PERIOD, ...k.slice(1)]), ...K,
+            ...K.slice(0, 2).map(k => [k[0] + PERIOD, ...k.slice(1)])];
+function screenRaw(t) {
+  t = ((t % PERIOD) + PERIOD) % PERIOD;
+  let i = 1;
+  while (t > LK[i + 1][0]) i++;
+  const [a, b, c, d] = [LK[i - 1], LK[i], LK[i + 1], LK[i + 2]];
+  const u = (t - b[0]) / (c[0] - b[0]);
+  return [1, 2, 3].map(j => cr(a[j], b[j], c[j], d[j], u));
+}
+
+// Camera rig: the camera only travels (no turning) - the static stars and the straight,
+// radial dust lanes in the clip both say so. Its position is solved so the globe lands
+// on the measured screen spot with the measured size. (SLIDE < 1 would blend in a dolly
+// toward the centre with the framing done by turning; kept as a calibration knob.)
+const tanH = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+const F = 0.5 / tanH;                            // focal length in "frame heights"
+let SLIDE = null;   // calibration override
+// around the loop seam the clip pans rather than slides (the ground under the camera
+// barely runs ahead of the spin there), elsewhere the camera simply travels
+// fitted to Taiwan's on-screen track through the seam (20.2 -> 0.8 s)
+const SEAM = { depth: 1.0, sigma: 2.7 };
+const slideRaw = t => {
+  const u = ((t - 0.2 + PERIOD / 2) % PERIOD + PERIOD) % PERIOD - PERIOD / 2;   // time from the seam centre
+  return 1 - SEAM.depth * Math.exp(-(u * u) / (2 * SEAM.sigma * SEAM.sigma));
+};
+const slideAt = t => SLIDE ?? track(TR.slide, t);
+const _ray = new THREE.Vector3(), _pT = new THREE.Vector3(), _pD = new THREE.Vector3();
+const _m = new THREE.Matrix4(), _qOff = new THREE.Quaternion(), _fwd = new THREE.Vector3(0, 0, -1);
+function cameraFor(t, outPos, outQuat) {
+  const sx = track(TR.sx, t), sy = track(TR.sy, t), sr = track(TR.sr, t);
+  const D = Math.sqrt(1 + (F / sr) ** 2);               // distance from the projected radius
+  _ray.set((sx - 0.5) * 16 / 9, -(sy - 0.5), -F).normalize();   // camera-space ray to the centre
+  _pT.copy(_ray).multiplyScalar(-D);                     // pure sideways-travel position
+  _pD.set(0, 0, D);                                      // pure dolly position
+  outPos.copy(_pD).lerp(_pT, slideAt(t)).setLength(D);
+  if (outQuat) {
+    // look at the globe, then turn so the globe sits on the measured screen spot
+    _m.lookAt(outPos, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 1, 0));
+    outQuat.setFromRotationMatrix(_m);
+    _qOff.setFromUnitVectors(_fwd, _ray);
+    outQuat.multiply(_qOff.invert());
+  }
+  return outPos;
+}
+
+// spin phase fitted so East Asia (Taiwan) runs through the frame where it does in the
+// clip around the seam; one turn per loop, west -> east
+const SPIN0 = -3.7640;
+const OMEGA = (Math.PI * 2) / PERIOD;
+// the clip's spin is not perfectly even: longitude under the camera vs. a uniform turn,
+// read from landmarks (Red Sea 6 s, Florida 9.5 s / 13 s, Alaska 16.5 s, Taiwan at the seam)
+const SPIN_KEYS = [[0.4, 2], [3, -10], [6, -21], [9.5, -38], [13, -17], [16.5, -26], [19, 0], [20.5, 1]];
+function spinFixRaw(t) {
+  t = ((t % PERIOD) + PERIOD) % PERIOD;
+  const K2 = SPIN_KEYS, n = K2.length;
+  const L = [[K2[n - 2][0] - PERIOD, K2[n - 2][1]], [K2[n - 1][0] - PERIOD, K2[n - 1][1]], ...K2,
+             [K2[0][0] + PERIOD, K2[0][1]], [K2[1][0] + PERIOD, K2[1][1]]];
+  let i = 1; while (t > L[i + 1][0]) i++;
+  const u = (t - L[i][0]) / (L[i + 1][0] - L[i][0]);
+  return THREE.MathUtils.degToRad(cr(L[i - 1][1], L[i][1], L[i + 1][1], L[i + 2][1], u));
+}
+const _sun = new THREE.Vector3();
+
+// ---------- smooth, seamless tracks ----------
+// The hand/measured keys are uneven in time (dense around the seam), which made the
+// motion jerk where the loop wraps. Every track is sampled over one loop and run through
+// a circular Gaussian blur, so speed changes smoothly everywhere - across the seam too.
+const BAKE_N = 2048, SMOOTH_SIGMA = 0.6;   // samples per loop, blur width in seconds
+function bake(fn) {
+  const raw = new Float64Array(BAKE_N);
+  for (let i = 0; i < BAKE_N; i++) raw[i] = fn((i / BAKE_N) * PERIOD);
+  const sig = (SMOOTH_SIGMA / PERIOD) * BAKE_N, R = Math.ceil(sig * 3);
+  const w = []; let ws = 0;
+  for (let k = -R; k <= R; k++) { const v = Math.exp(-(k * k) / (2 * sig * sig)); w.push(v); ws += v; }
+  const out = new Float64Array(BAKE_N);
+  for (let i = 0; i < BAKE_N; i++) {
+    let acc = 0;
+    for (let k = -R; k <= R; k++) acc += raw[(i + k + BAKE_N) % BAKE_N] * w[k + R];
+    out[i] = acc / ws;
+  }
+  return out;
+}
+function track(arr, t) {
+  const x = ((((t % PERIOD) + PERIOD) % PERIOD) / PERIOD) * BAKE_N;
+  const i = Math.floor(x), f = x - i;
+  return arr[i % BAKE_N] * (1 - f) + arr[(i + 1) % BAKE_N] * f;
+}
+const TR = {
+  sx: bake(t => screenRaw(t)[0]), sy: bake(t => screenRaw(t)[1]), sr: bake(t => screenRaw(t)[2]),
+  slide: bake(slideRaw), sun: bake(sunDegRaw), spin: bake(spinFixRaw),
+};
+const spinFix = t => track(TR.spin, t);
+
+function apply(t) {
+  cameraFor(t, camera.position, camera.quaternion);
+  camera.updateMatrixWorld();
+  spin.rotation.y = SPIN0 + OMEGA * t - spinFix(t);
+  // sun is keyed relative to the camera view, then taken to world space
+  sunAt(t, _sun);
+  if (window.__sunOverride != null) {   // calibration hook
+    const a = THREE.MathUtils.degToRad(window.__sunOverride), e = THREE.MathUtils.degToRad(SUN_ELEV);
+    _sun.set(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e));
+  }
+  SUN.copy(_sun).applyQuaternion(camera.quaternion);
+  clouds.rotation.y = 0.004 * Math.sin(OMEGA * t);   // tiny periodic drift, loop-safe
+  stars.material.uniforms.time.value = t;
+  dust.material.uniforms.time.value = t;
+}
+
+// ---------- loop ----------
+const start = performance.now();
+const fixedT = params.has('t') ? parseFloat(params.get('t')) : null; // ?t=10 freezes a frame
+function frame() {
+  const T = fixedT ?? (performance.now() - start) / 1000;
+  apply(T % PERIOD);
+  renderer.render(scene, camera);
+}
+renderer.setAnimationLoop(frame);
+
+// debug/calibration hook
+window.__earth = { look, apply, renderer, scene, camera, PERIOD, setSlide: v => (SLIDE = v),
+  renderAt(t) { apply(t); renderer.render(scene, camera); } };
+
+function resize() {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+}
+addEventListener('resize', resize);
+</script>
+</body>
+</html>

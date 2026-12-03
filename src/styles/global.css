@@ -1,0 +1,205 @@
+@import "tailwindcss";
+@import "./fonts.css";
+@import "./site.css";
+@import "./earth.css";
+@import "./landing.css";
+@import "./post.css";
+
+/* tokens: colours come from --c-* so the theme can switch at runtime */
+@theme inline {
+  --color-bg: var(--c-bg);
+  --color-bg-2: var(--c-bg-2);
+  --color-bg-3: var(--c-bg-3);
+  --color-fg: var(--c-fg);
+  --color-fg-2: var(--c-fg-2);
+  --color-fg-3: var(--c-fg-3);
+  --color-line: var(--c-line);
+  --color-line-2: var(--c-line-2);
+  --color-lime: var(--c-lime);
+  --color-lime-ink: #0a0a0b;
+  --color-cyan: var(--c-cyan);
+  --color-blue: #1b6fd0;
+  --color-red: #ff3b3b;
+  --color-glass: var(--c-glass);
+  --color-glass-hover: var(--c-glass-hover);
+  --color-panel: var(--c-panel);
+  --color-acid: var(--c-acid);
+}
+
+/* dark (default) */
+:root {
+  color-scheme: dark;
+  --c-bg: #0a0a0b;
+  --c-bg-2: #111113;
+  --c-bg-3: #18181b;
+  --c-fg: #f2f2f0;
+  --c-fg-2: #a1a1aa;
+  --c-fg-3: #63636b;
+  --c-line: rgba(255, 255, 255, 0.1);
+  --c-line-2: rgba(255, 255, 255, 0.2);
+  --c-cyan: #7ad7ff;
+  --c-glass: rgba(12, 12, 14, 0.78);
+  --c-glass-hover: rgba(24, 24, 27, 0.88);
+  --c-panel: #000;
+  --c-acid: #c6ff3d;
+  --c-lime: #c6ff3d;
+  --ink-rgb: 0, 0, 0;
+}
+
+/* light */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --c-bg: #f1f1ee;
+  --c-bg-2: #ffffff;
+  --c-bg-3: #e6e6e2;
+  --c-fg: #141416;
+  --c-fg-2: #4a4a52;
+  --c-fg-3: #80808a;
+  --c-line: rgba(0, 0, 0, 0.1);
+  --c-line-2: rgba(0, 0, 0, 0.22);
+  --c-cyan: #0a86c4;
+  --c-glass: rgba(255, 255, 255, 0.78);
+  --c-glass-hover: rgba(255, 255, 255, 0.94);
+  --c-panel: #ffffff;
+  --c-acid: #3d7a00;
+  --c-lime: #68b52e;
+
+  --chrome: linear-gradient(135deg, #202024 0%, #5c6068 22%, #0b0b0c 40%, #7a7e86 52%, #1c1c20 70%, #45494f 100%);
+  --ink-rgb: 255, 255, 255;
+}
+
+@theme {
+  --font-sans: Inter, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-y2k: "ZmdMuzTV2K", sans-serif;
+  --font-silk: Silkscreen, monospace;
+  --font-press: "Press Start 2P", monospace;
+  --font-vt: VT323, monospace;
+
+  --ease-y2k: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --radius-y2k: 14px;
+
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 900px;
+  --breakpoint-lg: 1000px;
+  --breakpoint-xl: 1180px;
+}
+
+:root {
+  --chrome: linear-gradient(135deg, #ffffff 0%, #c7c9ce 22%, #6b6e76 40%, #f5f6f8 52%, #9a9da5 70%, #ffffff 100%);
+
+  --cut: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 0 100%);
+
+  --cut-2: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
+
+  --slant: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+}
+
+/* переключение темы */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.5s;
+}
+
+@layer base {
+  html {
+    @apply scroll-smooth bg-bg;
+  }
+
+  body {
+    @apply bg-bg text-fg font-sans text-[16px] leading-[1.6] antialiased overflow-x-hidden;
+  }
+}
+
+/* tailwind moves things with translate/scale, not transform */
+@keyframes reveal {
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes reveal-up {
+  from {
+    opacity: 0;
+    translate: 0 46px;
+  }
+}
+
+@keyframes reveal-left {
+  from {
+    opacity: 0;
+    translate: -60px 0;
+  }
+}
+
+@keyframes reveal-scale {
+  from {
+    opacity: 0;
+    translate: 0 40px;
+    scale: 0.985;
+  }
+}
+
+@keyframes boot-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes lamp1 {
+  0% {
+    color: #26262a;
+  }
+  18%,
+  100% {
+    color: var(--on);
+  }
+}
+
+@keyframes lamp2 {
+  0% {
+    color: #26262a;
+  }
+  45%,
+  100% {
+    color: var(--on);
+  }
+}
+
+@keyframes lamp3 {
+  0% {
+    color: #26262a;
+  }
+  72%,
+  100% {
+    color: var(--on);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001s !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.001s !important;
+  }
+
+  .boot,
+  .glow-cursor {
+    display: none;
+  }
+
+  .reveal,
+  .mnav__link {
+    opacity: 1;
+    translate: none;
+  }
+}

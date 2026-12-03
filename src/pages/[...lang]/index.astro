@@ -1,0 +1,174 @@
+---
+import Base from '../../layouts/Base.astro';
+import Logo from '../../assets/sociopart_logo.svg';
+import { Image } from 'astro:assets';
+import me from '../../assets/me.jpg';
+import Subscribe from '../../components/Subscribe.astro';
+import PostList from '../../components/PostList.astro';
+import TagCloud from '../../components/TagCloud.astro';
+import ProjectCard from '../../components/ProjectCard.astro';
+import InterestCard from '../../components/InterestCard.astro';
+import IconLink from '../../components/IconLink.astro';
+import { projects, interests, contacts } from '../../data';
+import { getPosts, tagCounts } from '../../lib/blog';
+import { t, langPaths, localePath, otherLang, type Lang } from '../../i18n';
+
+export const getStaticPaths = () => langPaths();
+
+const { lang } = Astro.props as { lang: Lang };
+const d = t(lang);
+const posts = await getPosts(lang);
+const latest = posts.slice(0, 4);
+const tags = tagCounts(posts).slice(0, 8);
+---
+
+<Base
+  lang={lang}
+  title={d.site.name}
+  description={d.site.description}
+  earth
+  home
+  altPath={localePath(otherLang(lang), '/')}
+>
+  <section class="hero">
+    <Logo class="hero__logo reveal" style="--d:0s" />
+    <div class="hero__main">
+      <h1 class="hero__title y2kfont reveal" style="--d:.1s">
+        {d.hero.title.map((line) => (
+          <span set:html={line} />
+        ))}
+      </h1>
+      <p class="hero__text reveal" style="--d:.2s" set:html={d.hero.text} />
+      <a class="mt-2 btn btn--primary" href="#intro">
+        {d.hero.cta}
+      </a>
+    </div>
+    <div class="hero__side reveal" style="--d:.3s">
+      <div class="hero__meta mono">
+        <div>
+          {d.hero.nowLabel}
+          <span>{d.hero.now}</span>
+        </div>
+        <div>
+          {d.hero.stackLabel}
+          <span>{d.hero.stack}</span>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="sec" id="intro">
+    <div class="sec__head" data-r>
+      <h2 class="sec__title y2kfont" set:html={d.intro.title} />
+      <a class="sec__link" href="#">
+        <svg>
+          <use href="#i-cv"></use>
+        </svg>
+        {d.intro.resume}
+      </a>
+    </div>
+    <p class="lead" data-r set:html={d.intro.lead} />
+    <div class="bento" data-rs>
+      <div class="cell cell--photo">
+        <Image src={me} alt="" width={700} />
+        {d.intro.photoCaption && <span class="cell__caption">{d.intro.photoCaption}</span>}
+      </div>
+      <div class="cell cell--bio">
+        <p class="cell__k mono">{d.intro.bioLabel}</p>
+        <p set:html={d.intro.bio} />
+      </div>
+      <div class="cell cell--stack">
+        <p class="cell__k mono">{d.intro.stackLabel}</p>
+        <div class="stack">
+          {d.intro.stack.map((s) => (
+            <span class="chip">{s}</span>
+          ))}
+        </div>
+      </div>
+      <div class="cell cell--now">
+        <p class="cell__k mono">{d.intro.nowLabel}</p>
+        <ul class="now">
+          {d.intro.now.map((item) => (
+            <li>
+              {item.text}
+              <span>{item.tag}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  </section>
+  <section class="sec" id="do">
+    <div class="sec__head" data-r>
+      <h2 class="sec__title y2kfont" set:html={d.interests.title} />
+    </div>
+    <p class="lead" data-r set:html={d.interests.lead} />
+    <div class="svc" data-rs>
+      {interests.map((item) => (
+        <InterestCard item={item} lang={lang} />
+      ))}
+    </div>
+  </section>
+  <section class="sec" id="projects">
+    <div class="sec__head" data-r>
+      <h2 class="sec__title y2kfont" set:html={d.projects.title} />
+      <a class="sec__link" href="https://github.com/sociopart" target="_blank" rel="noopener">
+        <svg>
+          <use href="#i-gh"></use>
+        </svg>
+        {d.projects.github}
+      </a>
+    </div>
+    <div class="cards" data-rs>
+      {projects.map((project) => (
+        <ProjectCard project={project} lang={lang} />
+      ))}
+    </div>
+    <div class="uc" data-r>
+      <span>{d.projects.ucLabel}</span>
+      <p>{d.projects.uc}</p>
+    </div>
+  </section>
+  <section class="sec" id="blog">
+    <div class="sec__head" data-r>
+      <h2 class="sec__title y2kfont" set:html={d.blog.title} />
+    </div>
+    <div class="newsgrid">
+      <div class="tv" data-r="left">
+        <span class="tv__head">{d.blog.panel}</span>
+        {latest.length === 0 && <p class="tv__text">{d.blog.empty}</p>}
+        <PostList posts={latest} lang={lang} />
+        <a class="tv__all" href={localePath(lang, '/blog/')}>
+          {d.blog.all}
+        </a>
+      </div>
+      <aside class="side" data-rs>
+        <TagCloud tags={tags} lang={lang} />
+        <Subscribe lang={lang} />
+      </aside>
+    </div>
+  </section>
+  <section class="sec" id="contact">
+    <div class="sec__head" data-r>
+      <h2 class="sec__title y2kfont" set:html={d.contact.title} />
+      <a class="sec__link" href="#">
+        <svg>
+          <use href="#i-cv"></use>
+        </svg>
+        {d.contact.resume}
+      </a>
+    </div>
+    <div class="contact" data-r>
+      <h2 class="contact__title y2kfont" set:html={d.contact.heading} />
+      <p class="contact__text">{d.contact.text}</p>
+      <a class="contact__mail" href={`mailto:${d.contact.mail}`}>
+        {d.contact.mail} <span>▶</span>
+      </a>
+      <div class="contact__links">
+        {contacts.map((contact) => (
+          <IconLink contact={contact} lang={lang} />
+        ))}
+      </div>
+    </div>
+  </section>
+  <script src="../../scripts/earth.ts"></script>
+</Base>
